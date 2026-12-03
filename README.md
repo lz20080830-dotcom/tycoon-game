@@ -1,5 +1,9 @@
 # Sunnyshore Strip
 
+[![make.fun · best-tycoon-game-20261203-0400](https://make.fun/badge/best-tycoon-game-20261203-0400.svg)](https://make.fun/bounty/best-tycoon-game-20261203-0400?utm_source=github&utm_medium=readme&utm_campaign=best-tycoon-game-20261203-0400)
+[![rank](https://make.fun/badge/best-tycoon-game-20261203-0400/lz20080830-dotcom/tycoon-game/rank.svg)](https://make.fun/bounty/best-tycoon-game-20261203-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-tycoon-game-20261203-0400)
+[![reward](https://make.fun/badge/best-tycoon-game-20261203-0400/lz20080830-dotcom/tycoon-game/reward.svg)](https://make.fun/bounty/best-tycoon-game-20261203-0400?utm_source=github&utm_medium=readme&utm_campaign=best-tycoon-game-20261203-0400)
+
 A boardwalk tycoon for make.fun's **best-tycoon-game-20261203-0400**.
 You keep a seaside promenade: buy plots, raise stalls, set prices,
 stock shelves, hire hands, and take the night's ledger seriously.
