@@ -1,124 +1,152 @@
-// main.js — the day clock and the screen flow of Sunnyshore Strip.
-// It owns the canvas, runs the crowd while the sun is up, closes the books
-// when the day runs out, and turns clicks from input.js into economy rules.
+// main.js — the controller: it owns the canvas, the clock and the
+// screens (title, the strip by day, the profit ledger by night), wires
+// input.js's actions to economy.js's moves, and steps crowd.js while a
+// day runs. With ?shot=<name> it stages one of scenes.js's moments and
+// holds it still, which is how the entry's screenshots are taken.
 
-import { stepCrowd } from './crowd.js';
+import { DAY_SECONDS } from './data.js';
 import {
-  build, demolish, fireStaff, hireStaff, newGame, restock, restockAll,
-  setPriceLevel, settleDay, unlockPlot, upgrade,
+  createGame, buildOn, buyPlot, hireHand, restockAll, restockOn,
+  setTier, settleNight, upgradeOn,
 } from './economy.js';
-import { drawGame } from './render.js';
-import { bindInput } from './input.js';
-import { sfx } from './audio.js';
-import { makeShotGame } from './shots.js';
+import { createCrowd, updateCrowd, VIEW_W, VIEW_H } from './crowd.js';
+import { createView, draw } from './view.js';
+import { attachInput } from './input.js';
+import { playBuild, playCoin, playDayEnd, playRefused } from './sound.js';
+import { SCENES } from './scenes.js';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = VIEW_W;
+canvas.height = VIEW_H;
 
 const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') || 20261203);
+
+const game = createGame(seed);
+const crowd = createCrowd();
+const view = createView();
+const ui = {
+  screen: 'title',
+  selected: -1,
+  paused: false,
+  speed: 1,
+  dayT: 0,
+  time: 0,
+};
+
 const shotName = params.get('shot');
-const seed = Number(params.get('seed') || 11);
-const state = shotName ? makeShotGame(seed, shotName) : newGame(seed);
-window.__strip = state;
+if (shotName && SCENES[shotName]) {
+  const scene = SCENES[shotName];
+  scene.run(game, crowd);
+  ui.screen = scene.screen;
+  ui.selected = scene.selected;
+  ui.dayT = 0.45;
+  ui.time = 2.4;
+}
 
-const canvas = document.getElementById('stage');
-const ctx = canvas.getContext('2d');
-
+// Keep the stage's aspect on any window: fit 1280x800 inside it.
 function fit() {
-  const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-  canvas.style.width = `${Math.floor(1280 * scale)}px`;
-  canvas.style.height = `${Math.floor(800 * scale)}px`;
+  const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  canvas.style.width = `${Math.floor(VIEW_W * scale)}px`;
+  canvas.style.height = `${Math.floor(VIEW_H * scale)}px`;
+  canvas.style.position = 'absolute';
+  canvas.style.left = `${Math.floor((window.innerWidth - VIEW_W * scale) / 2)}px`;
+  canvas.style.top = `${Math.floor((window.innerHeight - VIEW_H * scale) / 2)}px`;
 }
 window.addEventListener('resize', fit);
 fit();
 
-function banner(msg) {
-  state.banner = msg;
-  state.bannerT = 2.6;
+function endDay() {
+  settleNight(game);
+  crowd.folk = [];
+  crowd.popups = [];
+  ui.dayT = 0;
+  ui.screen = 'profit';
+  playDayEnd();
 }
 
-function dispatch(action, data) {
-  if (action === 'mute') { state.muted = !state.muted; return; }
-  if (state.screen === 'title') {
-    if (action === 'start' || action === 'enter') { state.screen = 'play'; sfx.pop(state); }
+function ok(done) {
+  if (done) playBuild();
+  else playRefused();
+  return done;
+}
+
+function onAction(action, arg) {
+  if (action === 'start') {
+    ui.screen = 'play';
+    playBuild();
     return;
   }
-  if (state.screen === 'profit') {
-    if (action === 'continue' || action === 'enter') { state.screen = 'play'; sfx.pop(state); }
+  if (action === 'continue') {
+    ui.screen = 'play';
+    ui.dayT = 0;
     return;
   }
+  if (ui.screen !== 'play') return;
   switch (action) {
-    case 'pause': state.paused = !state.paused; break;
-    case 'speed': state.speed = state.speed === 1 ? 3 : 1; sfx.pop(state); break;
-    case 'plot': state.selected = data; sfx.pop(state); break;
-    case 'deselect': state.selected = -1; break;
-    case 'build':
-      if (build(state, state.selected, data)) { sfx.build(state); banner(`${data} stall raised`); }
-      else { sfx.error(state); banner('Not enough money for that stall'); }
-      break;
-    case 'unlock':
-      if (unlockPlot(state, data)) { sfx.build(state); banner('A new plot joins the strip'); }
-      else { sfx.error(state); banner('Not enough money for that plot'); }
-      break;
-    case 'upgrade':
-      if (upgrade(state, data)) { sfx.build(state); banner('Upgraded — more appeal, bigger shelves'); }
-      else { sfx.error(state); banner('Not enough money to upgrade'); }
-      break;
-    case 'demolish':
-      demolish(state, data);
-      sfx.pop(state);
-      banner('Stall demolished — the plot is clear');
-      break;
-    case 'restock': {
-      const spent = restock(state, data);
-      if (spent > 0) { sfx.coin(state); banner(`Shelves restocked for $${Math.round(spent)}`); }
-      else { sfx.error(state); banner('Nothing to restock, or no money for stock'); }
+    case 'plot': ui.selected = arg; break;
+    case 'background': ui.selected = -1; break;
+    case 'deselect': ui.selected = -1; break;
+    case 'buyPlot': ok(buyPlot(game, arg)); break;
+    case 'build': ok(buildOn(game, ui.selected, arg)); break;
+    case 'restock': ok(restockOn(game, arg) > 0); break;
+    case 'restockAll': ok(restockAll(game) > 0); break;
+    case 'upgrade': ok(upgradeOn(game, arg)); break;
+    case 'hire': ok(hireHand(game)); break;
+    case 'tier': {
+      const plot = game.plots[ui.selected];
+      if (plot && plot.building) setTier(game, plot.building.type, arg);
       break;
     }
-    case 'restockAll': {
-      const spent = restockAll(state);
-      if (spent > 0) { sfx.coin(state); banner(`Every shelf restocked for $${Math.round(spent)}`); }
-      else { sfx.error(state); banner('Shelves are full, or no money for stock'); }
-      break;
-    }
-    case 'price':
-      setPriceLevel(state, data.type, data.level);
-      sfx.pop(state);
-      break;
-    case 'hire':
-      if (hireStaff(state)) { sfx.pop(state); banner('A new hand joins the crew — counters run faster'); }
-      else { sfx.error(state); banner('The crew is full at four hands'); }
-      break;
-    case 'fire':
-      if (fireStaff(state)) { sfx.pop(state); banner('A hand leaves the crew'); }
-      break;
+    case 'pause': ui.paused = !ui.paused; break;
+    case 'speed1': ui.speed = 1; ui.paused = false; break;
+    case 'speed3': ui.speed = 3; ui.paused = false; break;
+    case 'endDay': endDay(); break;
     default: break;
   }
 }
-bindInput(canvas, dispatch);
 
-const seenEffects = new Set();
+function onKey(key) {
+  if (key === ' ') {
+    if (ui.screen === 'title') onAction('start');
+    else if (ui.screen === 'profit') onAction('continue');
+    else ui.paused = !ui.paused;
+  } else if (key === 'f' || key === 'F') {
+    ui.speed = ui.speed === 1 ? 3 : 1;
+  } else if (key === 'Escape') {
+    ui.selected = -1;
+  }
+}
+
+attachInput(canvas, view, onAction, onKey);
+
 let last = performance.now();
+let lastSales = 0;
+let lastCoinAt = 0;
 
-function frame(nowMs) {
-  const dt = Math.min(0.05, (nowMs - last) / 1000);
-  last = nowMs;
-  const now = nowMs / 1000;
-  if (state.screen === 'play' && !state.paused && !shotName) {
-    state.timeLeft -= dt * state.speed;
-    for (let k = 0; k < state.speed; k++) stepCrowd(state, dt);
-    for (const e of state.effects) {
-      if (!seenEffects.has(e)) {
-        seenEffects.add(e);
-        if (e.kind === 'coin') sfx.coin(state);
+function frame(now) {
+  const rawDt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!shotName) {
+    ui.time += rawDt;
+    if (ui.screen === 'play' && !ui.paused) {
+      const dt = rawDt * ui.speed;
+      updateCrowd(game, crowd, dt);
+      ui.dayT += dt / DAY_SECONDS;
+      if (game.daySales !== lastSales) {
+        lastSales = game.daySales;
+        if (now - lastCoinAt > 90) {
+          playCoin();
+          lastCoinAt = now;
+        }
       }
-    }
-    if (state.bannerT > 0) state.bannerT -= dt;
-    if (state.timeLeft <= 0) {
-      settleDay(state);
-      state.screen = 'profit';
-      state.selected = -1;
-      sfx.dayEnd(state);
+      if (ui.dayT >= 1) endDay();
     }
   }
-  drawGame(ctx, state, now);
+  draw(ctx, view, game, crowd, ui);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+if (shotName) window.__shotReady = shotName;
