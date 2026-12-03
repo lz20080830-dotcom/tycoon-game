@@ -1,55 +1,56 @@
-# Sunnyshore Strip — a boardwalk tycoon
+# Sunnyshore Strip
 
-An original tycoon game that plays offline in a desktop browser from the
-static files in `game/`. You run a seaside boardwalk: buy plots, raise
-stalls, keep the shelves stocked and the crowds fed, and mind the rent.
+A boardwalk tycoon for make.fun's **best-tycoon-game-20261203-0400**.
+You keep a seaside promenade: buy plots, raise stalls, set prices,
+stock shelves, hire hands, and take the night's ledger seriously.
 
 ## The game
 
-- **Eight plots** along the boardwalk, four open at the start and four
-  roped off for sale. Six building types with their own silhouettes and
-  economics: Lemonade Stand, Burger Shack, Ice Cream Parlour, Gift Shop,
-  Arcade Hall, and a Ferris Wheel that draws crowds to every neighbour.
-- **Customers with minds of their own** stroll in from both ends, want one
-  kind of stall (watch the thought bubbles), queue at the best-stocked
-  one, pay — a coin pops — and stroll out. Visitors who want something
-  nobody sells leave unhappy, and that lost demand is visible.
-- **Prices, upgrades, staff.** Set a Budget / Fair / Premium price level
-  per building type, upgrade stalls to level 3 for more appeal and shelf
-  room, restock by hand or all at once, and hire up to four hands who make
-  every counter faster — for a daily wage.
-- **Weather and the calendar.** Sunny, Bright, Cloudy, Rainy, Heatwave and
-  Cruise Day each bend demand differently (ice cream flies in a heatwave
-  and melts in the rain; the arcade loves rain), and tomorrow's weather is
-  always forecast in the top strip.
-- **The books close every night.** A profit screen itemises sales,
-  restocking, wages, upkeep and — every seventh day — boardwalk rent,
-  with an overdraft fee if you let the till sink. Grow your net worth
-  through five star thresholds to become a Strip Legend.
+Eight plots run along the deck — the first four are yours, the rest are
+for sale. Six things can be built, each with its own silhouette:
+a Lemonade Stand ($40), a Burger Shack ($90), an Ice Cream Parlour
+($120), a Gift Shop ($160), an Arcade Hall ($260) and a Ferris Wheel
+($500, which sells nothing but draws the whole strip's crowds in).
+Stalls upgrade to level 3 for more shelf room and more pull.
 
-One strip of the screen always holds money, the day and its progress,
-total stock, your stars and the weather. Days run 48 seconds, with pause
-and a ×3 fast-forward; Space pauses, F speeds time, M mutes, Esc closes a
-panel. Sounds are synthesized with WebAudio — there are no audio files.
+Visitors stroll in from both ends with a thought bubble showing what
+they fancy. They queue at the best-stocked counter of that kind, pay —
+a coin pops with the amount — and leave happy; a bare shelf or a long
+queue sends them away, and the miss is counted. Each kind of stall has
+one price setting (Budget / Fair / Premium) trading margin against
+desire. Restock one counter or all of them; hire up to four hands to
+speed every counter, and pay their wages at night.
 
-## Layout of the source
+The weather bends everything: ice cream flies in a heatwave, the
+arcade loves rain, and a cruise day floods the gift shop. Tomorrow is
+always forecast in the top strip, beside the money, the day clock and
+the stock count. Every night a profit screen itemises sales,
+restocking, wages, upkeep and — every seventh night, warned about the
+day before — the promenade rent, plus an overdraft fee if the till
+sank. Net worth (till plus everything built and bought) earns five
+stars from $400 to $9,000: Strip Legend.
 
-`game/index.html` loads `game/src/main.js`; every file has one job:
+Days run 48 seconds, with pause and a ×3 fast-forward. Mouse to play;
+Space pauses, F speeds up, Esc closes a panel.
 
-- `config.js` — all balance data: buildings, prices, weather, wages, rent
-- `random.js` — a seeded RNG, so one seed replays one strip
-- `economy.js` — the rules: building, upgrading, restocking, pricing,
-  hiring and the end-of-day settlement (no DOM, unit-tested from Node)
-- `crowd.js` — the customers: spawning, wanting, queueing, paying
-- `render.js` — all drawing, and the click zones the input tests
-- `input.js` — mouse and keyboard
-- `audio.js` — synthesized sound effects
-- `shots.js` — the deterministic scenes the screenshots were taken from
-- `main.js` — the day clock and the screen flow
+## Layout
 
-## Handing it in
+- `main.ts` — the hand-in program (kit skeleton): copies `game/` and
+  `screenshots/` to the output and writes `dossier.json`.
+- `game/index.html` — the page; everything is drawn on one canvas.
+- `game/src/data.js` — every balance number: plots, stalls, prices,
+  weather, night charges, star goals.
+- `game/src/economy.js` — the rules and the run's state; no DOM.
+- `game/src/crowd.js` — the visitors: spawning, wanting, queueing,
+  being served, walking off.
+- `game/src/view.js` — all drawing and the clickable zones.
+- `game/src/input.js` — pointer and keyboard, mapped to the stage.
+- `game/src/sound.js` — synthesized effects (coin, build, day's end);
+  no audio files.
+- `game/src/scenes.js` — the staged states the screenshots show.
+- `game/src/rng.js` — the seeded generator every run draws from.
+- `vendor/makefun-game.ts` — the kit's dossier library, unchanged.
 
-`main.ts` at the root (Node 22, standard library only) copies `game/` and
-`screenshots/` to `/output` and writes `/output/dossier.json` with the
-vendored library in `vendor/makefun-game.ts`, exactly as the kit's starter
-does. Serve the game locally with `node serve.ts`.
+Serve it locally with `node serve.ts` (http://localhost:8080). No
+build step, no libraries, no images, no network: the art is canvas
+shapes and the music of the till is WebAudio.
