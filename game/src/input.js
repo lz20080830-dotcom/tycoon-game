@@ -1,36 +1,36 @@
-// input.js — mouse and keyboard for Sunnyshore Strip. Clicks are tested
-// against the zones render.js registered while drawing the last frame;
-// keys cover pause, fast-forward, mute and closing panels. Everything is
-// forwarded to the dispatch function main.js gives us.
+// input.js — turns the player's mouse and keys into game actions.
+// view.js registers a fresh list of clickable zones on every frame;
+// a click is matched against the topmost zone under the pointer, and
+// the zone's action is handed to the controller main.js gave us.
 
-import { zoneAt } from './render.js';
+import { VIEW_W, VIEW_H } from './crowd.js';
 
-// Convert a mouse event to stage coordinates (the canvas is letterboxed).
-export function toStage(canvas, evt) {
+// Map a pointer event on the canvas to the game's 1280x800 stage.
+export function toStage(canvas, event) {
   const rect = canvas.getBoundingClientRect();
-  const scale = Math.min(rect.width / 1280, rect.height / 800);
-  const w = 1280 * scale;
-  const h = 800 * scale;
-  const ox = rect.left + (rect.width - w) / 2;
-  const oy = rect.top + (rect.height - h) / 2;
-  return { x: (evt.clientX - ox) / scale, y: (evt.clientY - oy) / scale };
+  const scale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H);
+  const shownW = VIEW_W * scale;
+  const shownH = VIEW_H * scale;
+  const x = (event.clientX - rect.left - (rect.width - shownW) / 2) / scale;
+  const y = (event.clientY - rect.top - (rect.height - shownH) / 2) / scale;
+  return { x, y };
 }
 
-export function bindInput(canvas, dispatch) {
-  canvas.addEventListener('click', (evt) => {
-    const { x, y } = toStage(canvas, evt);
-    const z = zoneAt(x, y);
-    if (z) dispatch(z.action, z.data);
+export function attachInput(canvas, view, onAction, onKey) {
+  canvas.addEventListener('pointerdown', (event) => {
+    const { x, y } = toStage(canvas, event);
+    // Later zones were drawn later, so they sit on top: scan backwards.
+    for (let i = view.zones.length - 1; i >= 0; i--) {
+      const z = view.zones[i];
+      if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
+        onAction(z.action, z.arg);
+        return;
+      }
+    }
+    onAction('background', null);
   });
-  canvas.addEventListener('mousemove', (evt) => {
-    const { x, y } = toStage(canvas, evt);
-    canvas.style.cursor = zoneAt(x, y) ? 'pointer' : 'default';
-  });
-  window.addEventListener('keydown', (evt) => {
-    if (evt.key === ' ') { evt.preventDefault(); dispatch('pause', null); }
-    else if (evt.key === 'f' || evt.key === 'F') dispatch('speed', null);
-    else if (evt.key === 'm' || evt.key === 'M') dispatch('mute', null);
-    else if (evt.key === 'Escape') dispatch('deselect', null);
-    else if (evt.key === 'Enter') dispatch('enter', null);
+  window.addEventListener('keydown', (event) => {
+    if (event.repeat) return;
+    onKey(event.key);
   });
 }
